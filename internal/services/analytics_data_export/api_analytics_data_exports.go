@@ -121,3 +121,56 @@ func getAnalyticsUrl(region string) (string, error) {
 	}
 	return analyticDataUrl, nil
 }
+
+func (client *Client) CreateAnalyticsDataExport(ctx context.Context, export AnalyticsDataCreateDto) (*AnalyticsDataDto, error) {
+	gatewayCluster, err := client.GetGatewayCluster(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get gateway cluster: %w", err)
+	}
+	region := gatewayCluster.GeoName
+
+	analyticsUrl, err := getAnalyticsUrl(region)
+	if err != nil {
+		return nil, err
+	}
+
+	apiUrl, err := url.Parse(analyticsUrl)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse analytics URL: %w", err)
+	}
+	apiUrl.Path = "api/v2/connections"
+
+	var createdExport AnalyticsDataDto
+	_, err = client.Api.Execute(ctx, nil, "POST", apiUrl.String(), nil, export, []int{http.StatusOK, http.StatusCreated, http.StatusAccepted}, &createdExport)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create analytics data export: %w", err)
+	}
+
+	return &createdExport, nil
+}
+
+func (client *Client) DeleteAnalyticsDataExport(ctx context.Context, id string) error {
+	gatewayCluster, err := client.GetGatewayCluster(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to get gateway cluster: %w", err)
+	}
+	region := gatewayCluster.GeoName
+
+	analyticsUrl, err := getAnalyticsUrl(region)
+	if err != nil {
+		return err
+	}
+
+	apiUrl, err := url.Parse(analyticsUrl)
+	if err != nil {
+		return fmt.Errorf("failed to parse analytics URL: %w", err)
+	}
+	apiUrl.Path = fmt.Sprintf("api/v2/connections/%s", id)
+
+	_, err = client.Api.Execute(ctx, nil, "DELETE", apiUrl.String(), nil, nil, []int{http.StatusOK, http.StatusNoContent, http.StatusAccepted}, nil)
+	if err != nil {
+		return fmt.Errorf("failed to delete analytics data export: %w", err)
+	}
+
+	return nil
+}
